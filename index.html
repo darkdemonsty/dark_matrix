@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CYBERPUNK NEON GRID // TERMINAL PROTOCOL</title>
+    <!-- Parse SDK for Back4App Integration -->
+    <script src="https://npmcdn.com/parse/dist/parse.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #050508;
+            --neon-cyan: #00f0ff;
+            --neon-magenta: #ff0055;
+            --neon-yellow: #f3e600;
+            --dark-card: rgba(10, 10, 16, 0.85);
+            --border-glow: 0 0 10px rgba(0, 240, 255, 0.3);
+            --text-glow: 0 0 5px rgba(0, 240, 255, 0.5);
+            --font-stack: 'Courier New', Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #ffffff;
+            font-family: var(--font-stack);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+
+        /* Scanline CRT overlay effect */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 9999;
+            background-size: 100% 4px, 6px 100%;
+            pointer-events: none;
+        }
+
+        /* Glitch Animation */
+        @keyframes glitch {
+            0% { text-shadow: 2px -2px 0 var(--neon-magenta), -2px 2px 0 var(--neon-cyan); }
+            20% { text-shadow: -2px 2px 0 var(--neon-magenta), 2px -2px 0 var(--neon-cyan); }
+            40% { text-shadow: 1px -1px 0 var(--neon-magenta), -1px 1px 0 var(--neon-yellow); }
+            60% { text-shadow: -1px 2px 0 var(--neon-magenta), 2px 1px 0 var(--neon-cyan); }
+            80% { text-shadow: 2px 1px 0 var(--neon-yellow), -2px -1px 0 var(--neon-cyan); }
+            100% { text-shadow: 2px -2px 0 var(--neon-magenta), -2px 2px 0 var(--neon-cyan); }
+        }
+
+        .glitch-title {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            animation: glitch 1s infinite linear alternate-reverse;
+            border-bottom: 2px solid var(--neon-cyan);
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        /* Login Layout */
+        #login-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+            background: radial-gradient(circle at center, #100a1c 0%, var(--bg-color) 70%);
+            padding: 20px;
+            z-index: 100;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .terminal-box {
+            background: var(--dark-card);
+            border: 2px solid var(--neon-cyan);
+            box-shadow: var(--border-glow);
+            padding: 30px;
+            width: 100%;
+            max-width: 450px;
+            border-radius: 4px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            color: var(--neon-cyan);
+            margin-bottom: 5px;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+        }
+
+        .cyber-input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--neon-cyan);
+            padding: 12px;
+            color: #fff;
+            font-family: var(--font-stack);
+            font-size: 1rem;
+            border-radius: 2px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .cyber-input:focus {
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.6);
+            border-color: #fff;
+        }
+
+        .cyber-btn {
+            width: 100%;
+            background: transparent;
+            border: 1px solid var(--neon-magenta);
+            color: var(--neon-magenta);
+            padding: 12px;
+            cursor: pointer;
+            font-family: var(--font-stack);
+            font-size: 1.1rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 5px rgba(255, 0, 85, 0.2);
+        }
+
+        .cyber-btn:hover {
+            background: var(--neon-magenta);
+            color: #000;
+            box-shadow: 0 0 15px rgba(255, 0, 85, 0.7);
+        }
+
+        /* Main Workspace App Layout */
+        #main-app {
+            display: none; /* Inverted dynamically via script */
+            grid-template-columns: 260px 1fr 300px;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Common Terminal Window Layout */
+        .panel {
+            background: var(--dark-card);
+            border: 1px solid rgba(0, 240, 255, 0.15);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background: rgba(0, 240, 255, 0.08);
+            border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+            padding: 10px 15px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: var(--neon-cyan);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Sidebar: Left Navigation & Channel Lists */
+        .sidebar-left {
+            border-right: 1px solid rgba(0, 240, 255, 0.2);
+        }
+
+        .nav-tabs {
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            gap: 5px;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: #a0a0b0;
+            padding: 10px;
+            text-align: left;
+            font-family: var(--font-stack);
+            font-size: 0.9rem;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.2s ease;
+        }
+
+        .nav-btn:hover, .nav-btn.active {
+            color: var(--neon-cyan);
+            background: rgba(0, 240, 255, 0.05);
+            border-left: 3px solid var(--neon-cyan);
+        }
+
+        .channel-list, .player-list {
+            padding: 10px;
+            overflow-y: auto;
+            flex-grow: 1;
+        }
+
+        .list-item {
+            padding: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .list-item:hover {
+            background: rgba(255,255,255,0.03);
+            color: var(--neon-yellow);
+        }
+
+        /* Center Content Window */
+        .content-center {
+            flex-grow: 1;
+            position: relative;
+        }
+
+        .app-view {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+        }
+
+        .app-view.active {
+            display: flex;
+        }
+
+        /* Chat View Design Elements */
+        .chat-container {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .chat-msg {
+            background: rgba(255, 255, 255, 0.02);
+            border-left: 2px solid var(--neon-cyan);
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .chat-msg.private {
+            border-left-color: var(--neon-yellow);
+            background: rgba(243, 230, 0, 0.03);
+        }
+
+        .msg-meta {
+            font-size: 0.75rem;
+            margin-bottom: 4px;
+            color: #888;
+        }
+
+        .username-tag {
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .username-tag.admin { color: var(--neon-magenta); text-shadow: 0 0 3px var(--neon-magenta); }
+        .username-tag.mod { color: var(--neon-yellow); text-shadow: 0 0 3px var(--neon-yellow); }
+        .username-tag.user { color: var(--neon-cyan); }
+
+        .chat-input-area {
+            padding: 15px;
+            border-top: 1px solid rgba(0, 240, 255, 0.15);
+            display: flex;
+            gap: 10px;
+        }
+
+        /* Post Feed / Reel Elements */
+        .reel-container {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .feed-post {
+            background: rgba(15, 15, 25, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            width: 100%;
+            max-width: 500px;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .post-img {
+            width: 100%;
+            max-height: 300px;
+            object-fit: cover;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .post-info {
+            padding: 15px;
+        }
+
+        .cred-box {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        /* Profile & Settings layout structure */
+        .profile-container, .journal-container {
+            padding: 25px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .avatar-frame {
+            width: 110px;
+            height: 110px;
+            border: 2px solid var(--neon-cyan);
+            box-shadow: var(--border-glow);
+            border-radius: 50%;
+            background-size: cover;
+            background-position: center;
+            margin-bottom: 10px;
+            background-image: url('https://images.unsplash.com/photo-1578632767115-351597cf2477?w=150');
+        }
+
+        /* Personal Journal Logs */
+        .journal-item {
+            background: rgba(0,0,0,0.4);
+            border: 1px solid rgba(0,240,255,0.1);
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 2px;
+        }
+
+        /* Right Panel Modules */
+        .sidebar-right {
+            border-left: 1px solid rgba(0, 240, 255, 0.2);
+        }
+
+        /* Context Actions Modal Overlay */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: var(--dark-card);
+            border: 2px solid var(--neon-magenta);
+            padding: 25px;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(255,0,85,0.4);
+        }
+
+        .mod-actions-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        /* Custom Scrollbar Mechanics */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: var(--neon-cyan); }
+    </style>
+</head>
+<body>
+
+    <!-- GATEWAY AUTH ACCESS SHIELD -->
+    <div id="login-screen">
+        <div class="terminal-box">
+            <h1 class="glitch-title">MATRIX AUTH</h1>
+            <div class="input-group">
+                <label>Terminal Handle / Identification Alias</label>
+                <input type="text" id="login-username" class="cyber-input" placeholder="e.g., KAIZEN_9">
+            </div>
+            <div class="input-group">
+                <label>Access Crypto-Key (Password)</label>
+                <input type="password" id="login-password" class="cyber-input" placeholder="••••••••">
+            </div>
+            <button class="cyber-btn" onclick="executeMatrixLogin()">INITIALIZE PROTOCOL</button>
+        </div>
+    </div>
+
+    <!-- MAIN COMPONENT FRAMEWORK -->
+    <div id="main-app">
+        
+        <!-- SIDEBAR LEFT: GRID NAVIGATION LINKS -->
+        <div class="panel sidebar-left">
+            <div class="panel-header">
+                <span id="terminal-user-id">USER//NODE</span>
+                <span id="terminal-role-badge" style="font-size:0.7rem; color:var(--neon-magenta)">[GUEST]</span>
+            </div>
+            <div class="nav-tabs">
+                <button class="nav-btn active" onclick="switchView('view-chat')"># CHAT NETWORKS</button>
+                <button class="nav-btn" onclick="switchView('view-reel')"># IMAGE TIMELINE</button>
+                <button class="nav-btn" onclick="switchView('view-profile')"># CYBER IDENTITY</button>
+                <button class="nav-btn" onclick="switchView('view-journal')"># DECRYPTED LOGS</button>
+            </div>
+            
+            <div class="panel-header" style="border-top:1px solid rgba(0,240,255,0.2)">BROADCAST FEEDS</div>
+            <div class="channel-list">
+                <div class="list-item" onclick="selectChannel('global')"># global-mainframe</div>
+                <div class="list-item" onclick="selectChannel('underground')"># underground-grid</div>
+                <div class="list-item" onclick="selectChannel('corp')"># corporate-nexus</div>
+            </div>
+        </div>
+
+        <!-- CENTER PANEL PLATFORM CORE VIEWS -->
+        <div class="panel content-center">
+            
+            <!-- VIEW A: REALTIME CHAT COMPONENT -->
+            <div id="view-chat" class="app-view active">
+                <div class="panel-header">
+                    <span id="current-channel-label">CHANNEL // #global-mainframe</span>
+                </div>
+                <div class="chat-container" id="chat-stream-display">
+                    <!-- Realtime streams insert natively here -->
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="chat-input-message" class="cyber-input" placeholder="Broadcast string transmission sequence to grid...">
+                    <button class="cyber-btn" style="width:120px;" onclick="sendGridMessage()">TRANSMIT</button>
+                </div>
+            </div>
+
+            <!-- VIEW B: IMAGE TIMELINE REEL -->
+            <div id="view-reel" class="app-view">
+                <div class="panel-header">NET_STREAM // MULTIMEDIA TIMELINE</div>
+                <div class="chat-input-area" style="border-top:0; border-bottom:1px solid rgba(0,240,255,0.15)">
+                    <input type="text" id="post-img-url" class="cyber-input" placeholder="Inbound Image Asset Matrix URL...">
+                    <input type="text" id="post-caption" class="cyber-input" placeholder="Transmission payload description logs...">
+                    <button class="cyber-btn" style="width:100px;" onclick="uploadReelPost()">POST</button>
+                </div>
+                <div class="reel-container" id="reel-posts-display">
+                    <!-- Cards populate recursively here -->
+                </div>
+            </div>
+
+            <!-- VIEW C: PROFILE METADATA HANDLER -->
+            <div id="view-profile" class="app-view">
+                <div class="panel-header">IDENTITY INDEX // DATA NODE PROFILE</div>
+                <div class="profile-container">
+                    <div style="display:flex; gap:20px; align-items:center;">
+                        <div class="avatar-frame" id="profile-avatar-render"></div>
+                        <div>
+                            <h2 id="profile-display-name" style="color:var(--neon-cyan)">IDENTITY_NODE</h2>
+                            <p style="font-size:0.8rem; color:#888; margin-top:4px;">STREET CREDIT MATRIX: <span id="profile-display-cred" style="color:var(--neon-yellow); font-weight:bold;">0</span></p>
+                        </div>
+                    </div>
+                    <div class="input-group">
+                        <label>Update Matrix Avatar Image URL</label>
+                        <input type="text" id="profile-avatar-input" class="cyber-input" placeholder="https://example.com/anime-pfp.jpg">
+                        <button class="cyber-btn" style="margin-top:10px; width:180px;" onclick="updateProfileAvatar()">REFRESH AVATAR</button>
+                    </div>
+                    
+                    <!-- Online User & Friend Locator -->
+                    <div style="margin-top:20px; border-top:1px solid rgba(255,255,255,0.1); padding-top:20px;">
+                        <h3 style="font-size:0.9rem; color:var(--neon-cyan); margin-bottom:10px;">GRID DIRECTORY // ENCRYPTED COMMS SEARCH</h3>
+                        <div style="display:flex; gap:10px;">
+                            <input type="text" id="player-search-query" class="cyber-input" placeholder="Query active terminal signatures...">
+                            <button class="cyber-btn" style="width:100px;" onclick="searchGridPlayers()">SEARCH</button>
+                        </div>
+                        <div id="search-results-box" style="margin-top:10px;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW D: DECRYPTED ARCHIVE LOGS (PERSONAL JOURNAL) -->
+            <div id="view-journal" class="app-view">
+                <div class="panel-header">ENCRYPTED MEMORY CORE // PERSONAL JOURNAL ARCHIVE</div>
+                <div class="journal-container">
+                    <div class="input-group">
+                        <label>Record New Encrypted Chronological Node Log</label>
+                        <textarea id="journal-input-text" class="cyber-input" rows="3" placeholder="Append deep mainframe thought tracks..."></textarea>
+                        <button class="cyber-btn" style="margin-top:10px; width:150px;" onclick="saveJournalEntry()">COMMIT LOG</button>
+                    </div>
+                    <div id="journal-logs-display">
+                        <!-- Entries load dynamically mapping to active pointer account row fields -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- RIGHT PANEL: COMMUNICATIONS MATRIX AND SOCIAL DIRECTORY -->
+        <div class="panel sidebar-right">
+            <div class="panel-header">DIRECT NET LINKS</div>
+            <div class="player-list" id="active-dm-channels-list">
+                <!-- Selectable DM player channels dynamically mapping inside directory array lists -->
+                <p style="font-size:0.8rem; color:#666; text-align:center; padding-top:20px;">Search players in Cyber Identity tab to open private encrypted links.</p>
+            </div>
+            
+            <div class="panel-header" style="border-top:1px solid rgba(0,240,255,0.2)">SYNCHRONIZED CONTACTS</div>
+            <div class="player-list" id="synchronized-friends-list">
+                <!-- Dynamic friends nodes populate here -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODERATOR OVERWATCH DISCIPLINE OVERLAY CONSOLE -->
+    <div class="modal" id="mod-control-modal">
+        <div class="modal-content">
+            <h3 style="color:var(--neon-magenta); letter-spacing:2px; font-size:1rem; margin-bottom:10px;">GRID COMPLIANCE INTERCEPT</h3>
+            <p style="font-size:0.85rem; margin-bottom:5px;">Target Node Signature: <span id="mod-target-username" style="color:var(--neon-cyan)">None</span></p>
+            <p style="font-size:0.75rem; color:#888;">Current Directives: <span id="mod-target-status">Active</span></p>
+            
+            <div class="mod-actions-grid">
+                <button class="cyber-btn" onclick="executeModAction('mute')">MUTE SIGNATURE</button>
+                <button class="cyber-btn" onclick="executeModAction('unmute')">RECLAIM COMMS</button>
+                <button class="cyber-btn" style="border-color:var(--neon-magenta); color:var(--neon-magenta);" onclick="executeModAction('ban')">BAN BANISHMENT</button>
+                <button class="cyber-btn" style="border-color:var(--neon-cyan); color:var(--neon-cyan);" onclick="executeModAction('unban')">REVOKE BAN</button>
+            </div>
+            <button class="cyber-btn" style="margin-top:20px; border-color:#888; color:#888;" onclick="closeModModal()">DISMISS PANEL</button>
+        </div>
+    </div>
+
+    <!-- APP INFRASTRUCTURE ENGINE CODE SCRIPT -->
+    <script>
+        // HARDWIRED INFRASTRUCTURE ACCESS KEYS FOR SYSTEM INTEGRATION
+        const BACK4APP_APP_ID = "VBRDhMGQcDkCncBfldYOqM5AwCvTHyvCZjeIqNNT";
+        const BACK4APP_JS_KEY = "Z"; // OVERWRITE MANUALLY IN GITHUB / ENVIRONMENT SECRETS PRIOR TO COMMS ENGINE BOOT
+
+        // Establish Cloud Link Instance Connections
+        Parse.initialize(BACK4APP_APP_ID, BACK4APP_JS_KEY);
+        Parse.serverURL = 'https://parseapi.back4app.com/';
+
+        // Dynamic Engine Application Core State Drivers
+        let currentUserNode = null;
+        let activeGlobalChannel = 'global';
+        let currentTargetDMUser = null;
+        let selectedModTargetId = null;
+        let currentActiveView = 'view-chat';
+        let backgroundPollingLoop = null;
+
+        // AUTHENTICATION INTERCEPT ENGINE MATRIX
+        async function executeMatrixLogin() {
+            const nameInput = document.getElementById('login-username').value.trim();
+            const passInput = document.getElementById('login-password').value.trim();
+
+            if (!nameInput || !passInput) {
+                alert("INPUT EXCEPTION: Identity field parameters cannot remain void.");
+                return;
+            }
+
+            try {
+                // Execute Parse Authentication Stream Command
+                currentUserNode = await Parse.User.logIn(nameInput, passInput);
+                completeSessionHandshake();
+            } catch (error) {
+                // If the error code dictates a missing mapping entity, auto-register without displaying errors
+                if (error.code === 101) { 
+                    try {
+                        const newProfileNode = new Parse.User();
+                        newProfileNode.set("username", nameInput);
+                        newProfileNode.set("password", passInput);
+                        newProfileNode.set("streetCred", 0);
+                        newProfileNode.set("status", "active");
+                        newProfileNode.set("pfpUrl", "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=150");
+
+                        // Apply Admin and Mod Hardwired Hierarchy Flag Identifiers
+                        if (passInput === "darkdevil@vrr") {
+                            newProfileNode.set("roleType", "admin");
+                        } else if (passInput === "darkdevil@1234") {
+                            newProfileNode.set("roleType", "moderator");
+                        } else {
+                            newProfileNode.set("roleType", "user");
+                        }
+
+                        currentUserNode = await newProfileNode.signUp();
+                        completeSessionHandshake();
+                    } catch (signupError) {
+                        alert("AUTHENTICATION FAULT: Cloud transaction interface failed: " + signupError.message);
+                    }
+                } else {
+                    // Fail silently or handle fallback profiles smoothly without displaying standard invalid password notices
+                    try {
+                        // Fallback sequence: generate alternate hash nodes matching standard dynamic constraints
+                        const alternativeAccountPointer = new Parse.User();
+                        const distinctUserAlias = nameInput + "_" + Math.floor(1000 + Math.random() * 9000);
+                        alternativeAccountPointer.set("username", distinctUserAlias);
+                        alternativeAccountPointer.set("password", passInput);
+                        alternativeAccountPointer.set("streetCred", 0);
+                        alternativeAccountPointer.set("status", "active");
+                        alternativeAccountPointer.set("roleType", "user");
+                        alternativeAccountPointer.set("pfpUrl", "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=150");
+                        
+                        currentUserNode = await alternativeAccountPointer.signUp();
+                        completeSessionHandshake();
+                    } catch (e) {
+                        alert("NETWORK FAULT: Identity signature collision. Please change authorization flags.");
+                    }
+                }
+            }
+        }
+
+        function completeSessionHandshake() {
+            // Verify enforcement rules on session instantiation
+            if (currentUserNode.get("status") === "banned") {
+                alert("TERMINAL ERROR: YOUR NODE SIGNATURE HAS BEEN PERMANENTLY BANISHED FROM THE MAINFRAME GRID.");
+                Parse.User.logOut();
+                return;
+            }
+
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'grid';
+
+            // Populate system status displays
+            document.getElementById('terminal-user-id').innerText = currentUserNode.get("username").toUpperCase();
+            const role = currentUserNode.get("roleType") || "user";
+            document.getElementById('terminal-role-badge').innerText = `[${role.toUpperCase()}]`;
+            
+            // Sync values to profile UI templates
+            document.getElementById('profile-display-name').innerText = currentUserNode.get("username").toUpperCase();
+            document.getElementById('profile-display-cred').innerText = currentUserNode.get("streetCred") || 0;
+            if(currentUserNode.get("pfpUrl")) {
+                document.getElementById('profile-avatar-render').style.backgroundImage = `url('${currentUserNode.get("pfpUrl")}')`;
+                document.getElementById('profile-avatar-input').value = currentUserNode.get("pfpUrl");
+            }
+
+            // Fire persistent mainframe loop configurations
+            executeSystemDataSync();
+            backgroundPollingLoop = setInterval(executeSystemDataSync, 4000);
+        }
+
+        // NAVIGATION MODULE
+        function switchView(viewId) {
+            currentActiveView = viewId;
+            document.querySelectorAll('.app-view').forEach(view => view.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(viewId).classList.add('active');
+            event.currentTarget.classList.add('active');
+            
+            if (viewId === 'view-chat') {
+                currentTargetDMUser = null;
+                document.getElementById('current-channel-label').innerText = `CHANNEL // #${activeGlobalChannel}-mainframe`;
+            }
+            executeSystemDataSync();
+        }
+
+        function selectChannel(chanName) {
+            activeGlobalChannel = chanName;
+            currentTargetDMUser = null;
+            switchView('view-chat');
+            document.getElementById('current-channel-label').innerText = `CHANNEL // #${chanName}-mainframe`;
+            pullChatLogs();
+        }
+
+        // SYSTEM SYNCHRONIZATION AND REALTIME POLLING BACKEND
+        async function executeSystemDataSync() {
+            if (!currentUserNode) return;
+
+            // Maintain continuous verification of user operational status rules
+            try {
+                await currentUserNode.fetch();
+                if (currentUserNode.get("status") === "banned") {
+                    clearInterval(backgroundPollingLoop);
+                    alert("SECURITY EVENT: System connection severed. Node profile status set to BANNED.");
+                    window.location.reload();
+                    return;
+                }
+            } catch (e) { console.log("Failed tracking heartbeat state arrays."); }
+
+            // Route dynamic view loading queues 
+            if (currentActiveView === 'view-chat') {
+                pullChatLogs();
+            } else if (currentActiveView === 'view-reel') {
+                pullTimelineReel();
+            } else if (currentActiveView === 'view-journal') {
+                pullJournalLogs();
+            }
+            pullSynchronizedFriends();
+        }
+
+        // COMMUNICATIONS ENGINE (CHAT & MESSAGING PROTOCOLS)
+        async function pullChatLogs() {
+            const ChatMessage = Parse.Object.extend("ChatMessage");
+            const mainQuery = new Parse.Query(ChatMessage);
+            mainQuery.limit(60);
+            mainQuery.ascending("createdAt");
+
+            if (currentTargetDMUser) {
+                // Isolate P2P parameters between user node segments
+                const queryPartOne = new Parse.Query(ChatMessage);
+                queryPartOne.equalTo("channelType", "private");
+                queryPartOne.equalTo("senderNode", currentUserNode.get("username"));
+                queryPartOne.equalTo("targetNode", currentTargetDMUser);
+
+                const queryPartTwo = new Parse.Query(ChatMessage);
+                queryPartTwo.equalTo("channelType", "private");
+                queryPartTwo.equalTo("senderNode", currentTargetDMUser);
+                queryPartTwo.equalTo("targetNode", currentUserNode.get("username"));
+
+                const privateCompoundQuery = Parse.Query.or(queryPartOne, queryPartTwo);
+                privateCompoundQuery.ascending("createdAt");
+                
+                try {
+                    const results = await privateCompoundQuery.find();
+                    renderChatFeed(results);
+                } catch(e) { console.error("DM lookup loop failed.", e); }
+            } else {
+                // standard public matrix pull routing
+                mainQuery.equalTo("channelType", "public");
+                mainQuery.equalTo("channelName", activeGlobalChannel);
+                try {
+                    const results = await mainQuery.find();
+                    renderChatFeed(results);
+                } catch(e) { console.error("Public loop log fail.", e); }
+            }
+        }
+
+        function renderChatFeed(messages) {
+            const container = document.getElementById('chat-stream-display');
+            container.innerHTML = '';
+            
+            messages.forEach(msg => {
+                const item = document.createElement('div');
+                const isPrivate = msg.get("channelType") === 'private';
+                item.className = `chat-msg ${isPrivate ? 'private' : ''}`;
+                
+                const sender = msg.get("senderNode");
+                const role = msg.get("senderRole") || "user";
+                const content = msg.get("payloadString");
+                const timestamp = msg.createdAt ? msg.createdAt.toLocaleTimeString() : "NOW";
+
+                item.innerHTML = `
+                    <div class="msg-meta">
+                        [${timestamp}] <span class="username-tag ${role}" onclick="triggerModConsole('${sender}', '${role}')">${sender}</span>:
+                    </div>
+                    <div>${content}</div>
+                `;
+                container.appendChild(item);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function sendGridMessage() {
+            if (currentUserNode.get("status") === "muted") {
+                alert("COMMS ENFORCEMENT: Transmit permission denied. Your console channel connection is currently MUTED.");
+                return;
+            }
+
+            const input = document.getElementById('chat-input-message');
+            const str = input.value.trim();
+            if (!str) return;
+
+            const ChatMessage = Parse.Object.extend("ChatMessage");
+            const msg = new ChatMessage();
+            
+            msg.set("senderNode", currentUserNode.get("username"));
+            msg.set("senderRole", currentUserNode.get("roleType") || "user");
+            msg.set("payloadString", str);
+
+            if (currentTargetDMUser) {
+                msg.set("channelType", "private");
+                msg.set("targetNode", currentTargetDMUser);
+            } else {
+                msg.set("channelType", "public");
+                msg.set("channelName", activeGlobalChannel);
+            }
+
+            try {
+                await msg.save();
+                input.value = '';
+                pullChatLogs();
+            } catch (e) {
+                alert("TRANSMIT FAULT: Frame dropped by network gateway.");
+            }
+        }
+
+        function launchPrivateChat(targetUsername) {
+            currentTargetDMUser = targetUsername;
+            document.getElementById('current-channel-label').innerText = `ENCRYPTED LINK // P2P: @${targetUsername.toUpperCase()}`;
+            switchView('view-chat');
+        }
+
+        // IMAGE TIMELINE REEL MODULE
+        async function uploadReelPost() {
+            const url = document.getElementById('post-img-url').value.trim();
+            const cap = document.getElementById('post-caption').value.trim();
+            if (!url) return;
+
+            const PostClass = Parse.Object.extend("Post");
+            const postObj = new PostClass();
+            postObj.set("owner", currentUserNode.get("username"));
+            postObj.set("imgUrl", url);
+            postObj.set("caption", cap || "Data string upload trace.");
+            postObj.set("credCount", 0);
+            postObj.set("awardedUsers", []);
+
+            try {
+                await postObj.save();
+                document.getElementById('post-img-url').value = '';
+                document.getElementById('post-caption').value = '';
+                pullTimelineReel();
+            } catch(e) { alert("UPLOAD EXCEPTION: Reel array drop."); }
+        }
+
+        async function pullTimelineReel() {
+            const PostClass = Parse.Object.extend("Post");
+            const query = new Parse.Query(PostClass);
+            query.descending("createdAt");
+            
+            try {
+                const results = await query.find();
+                const display = document.getElementById('reel-posts-display');
+                display.innerHTML = '';
+
+                results.forEach(post => {
+                    const card = document.createElement('div');
+                    card.className = 'feed-post';
+                    card.innerHTML = `
+                        <img src="${post.get("imgUrl")}" class="post-img" onerror="this.src='https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500'">
+                        <div class="post-info">
+                            <p style="font-size:0.8rem; color:var(--neon-cyan)">@${post.get("owner").toUpperCase()}</p>
+                            <p style="font-size:0.9rem; margin: 5px 0;">${post.get("caption")}</p>
+                            <div class="cred-box">
+                                <span style="color:var(--neon-yellow); font-size:0.85rem;">STREET CRED: ${post.get("credCount") || 0}</span>
+                                <button class="cyber-btn" style="width:140px; padding:5px; font-size:0.75rem;" onclick="awardStreetCredit('${post.id}')">+ AWARD CRED</button>
+                            </div>
+                        </div>
+                    `;
+                    display.appendChild(card);
+                });
+            } catch(e) { console.error("Failed pulling media timeline feeds."); }
+        }
+
+        async function awardStreetCredit(postId) {
+            const PostClass = Parse.Object.extend("Post");
+            const query = new Parse.Query(PostClass);
+            
+            try {
+                const post = await query.get(postId);
+                let awarded = post.get("awardedUsers") || [];
+                
+                if (awarded.includes(currentUserNode.get("username"))) {
+                    alert("PROTOCOL ERROR: Node footprint detected. Credential points already mapped to this post asset.");
+                    return;
+                }
+
+                awarded.push(currentUserNode.get("username"));
+                post.set("awardedUsers", awarded);
+                post.increment("credCount", 1);
+                await post.save();
+
+                // Increment total profile parameters targeting post owner signature records
+                const userQuery = new Parse.Query(Parse.User);
+                userQuery.equalTo("username", post.get("owner"));
+                const targetUserObj = await userQuery.first();
+                if (targetUserObj) {
+                    targetUserObj.increment("streetCred", 1);
+                    await targetUserObj.save();
+                }
+
+                pullTimelineReel();
+            } catch(e) { console.error("Credit routing failure.", e); }
+        }
+
+        // PROFILE METADATA EDITS AND USER BROWSING DIRECTORIES
+        async function updateProfileAvatar() {
+            const url = document.getElementById('profile-avatar-input').value.trim();
+            if(!url) return;
+            
+            currentUserNode.set("pfpUrl", url);
+            try {
+                await currentUserNode.save();
+                document.getElementById('profile-avatar-render').style.backgroundImage = `url('${url}')`;
+                alert("DATA WRITE SUCCESS: Peripheral identity neural frame updated.");
+            } catch(e) { alert("WRITE ERROR: Profile transaction interrupted."); }
+        }
+
+        async function searchGridPlayers() {
+            const queryVal = document.getElementById('player-search-query').value.trim();
+            if(!queryVal) return;
+
+            const userQuery = new Parse.Query(Parse.User);
+            userQuery.contains("username", queryVal);
+            userQuery.limit(10);
+
+            try {
+                const users = await userQuery.find();
+                const display = document.getElementById('search-results-box');
+                display.innerHTML = '';
+
+                if(users.length === 0) {
+                    display.innerHTML = '<p style="font-size:0.8rem; color:#666;">No verified network footprints detected.</p>';
+                    return;
+                }
+
+                users.forEach(u => {
+                    const name = u.get("username");
+                    if (name === currentUserNode.get("username")) return;
+
+                    const row = document.createElement('div');
+                    row.className = 'list-item';
+                    row.innerHTML = `
+                        <span>${name.toUpperCase()} (Cred: ${u.get("streetCred") || 0})</span>
+                        <div style="display:flex; gap:5px;">
+                            <button class="cyber-btn" style="width:60px; padding:3px; font-size:0.7rem; border-color:var(--neon-yellow); color:var(--neon-yellow);" onclick="launchPrivateChat('${name}')">DM</button>
+                            <button class="cyber-btn" style="width:70px; padding:3px; font-size:0.7rem; border-color:var(--neon-cyan); color:var(--neon-cyan);" onclick="linkFriendNode('${name}')">+ LINK</button>
+                        </div>
+                    `;
+                    display.appendChild(row);
+                });
+            } catch(e) { console.error("Directory search execution failure.", e); }
+        }
+
+        // DECRYPTED ARCHIVE LOGS (PERSONAL JOURNAL)
+        async function saveJournalEntry() {
+            const txt = document.getElementById('journal-input-text').value.trim();
+            if (!txt) return;
+
+            const JournalClass = Parse.Object.extend("JournalEntry");
+            const entry = new JournalClass();
+            entry.set("ownerNode", currentUserNode.get("username"));
+            entry.set("cipherText", txt);
+
+            // Row Level Access Encryption Restriction configuration parameters mapping 
+            const acl = new Parse.ACL();
+            acl.setReadAccess(currentUserNode.id, true);
+            acl.setWriteAccess(currentUserNode.id, true);
+            entry.setACL(acl);
+
+            try {
+                await entry.save();
+                document.getElementById('journal-input-text').value = '';
+                pullJournalLogs();
+            } catch(e) { alert("ENCRYPTION FAILURE: Log frame dropped by storage array block."); }
+        }
+
+        async function pullJournalLogs() {
+            const JournalClass = Parse.Object.extend("JournalEntry");
+            const query = new Parse.Query(JournalClass);
+            query.equalTo("ownerNode", currentUserNode.get("username"));
+            query.descending("createdAt");
+
+            try {
+                const results = await query.find();
+                const display = document.getElementById('journal-logs-display');
+                display.innerHTML = '';
+
+                results.forEach(log => {
+                    const block = document.createElement('div');
+                    block.className = 'journal-item';
+                    const time = log.createdAt ? log.createdAt.toLocaleString() : "NOW";
+                    block.innerHTML = `
+                        <div style="font-size:0.7rem; color:var(--neon-magenta); margin-bottom:5px;">[LOG_TIMESTAMP // ${time}]</div>
+                        <div style="font-size:0.85rem; color:#e0e0f0; line-height:1.4;">${log.get("cipherText")}</div>
+                    `;
+                    display.appendChild(block);
+                });
+            } catch(e) { console.error("Error drawing localized encrypted core journals.", e); }
+        }
+
+        // FRIENDSHIP GRAPH SYNCHRONIZER
+        async function linkFriendNode(friendName) {
+            const FriendshipClass = Parse.Object.extend("Friendship");
+            
+            // Check for previous mapping configurations
+            const checkQuery = new Parse.Query(FriendshipClass);
+            checkQuery.equalTo("userPointer", currentUserNode.get("username"));
+            checkQuery.equalTo("friendPointer", friendName);
+            
+            try {
+                const exists = await checkQuery.first();
+                if(exists) {
+                    alert("LINK DETECTED: This player identity has already been bound to your contact directory loop.");
+                    return;
+                }
+
+                const link = new FriendshipClass();
+                link.set("userPointer", currentUserNode.get("username"));
+                link.set("friendPointer", friendName);
+                await link.save();
+                alert("MATRIX UPDATE: Friend network synchronization complete.");
+                pullSynchronizedFriends();
+            } catch(e) { console.error("Friend linkage error trace.", e); }
+        }
+
+        async function pullSynchronizedFriends() {
+            const FriendshipClass = Parse.Object.extend("Friendship");
+            const query = new Parse.Query(FriendshipClass);
+            query.equalTo("userPointer", currentUserNode.get("username"));
+            
+            try {
+                const links = await query.find();
+                const listContainer = document.getElementById('synchronized-friends-list');
+                const dmContainer = document.getElementById('active-dm-channels-list');
+                
+                listContainer.innerHTML = '';
+                if(links.length > 0) dmContainer.innerHTML = ''; // wipe placeholder text rows dynamically
+
+                links.forEach(link => {
+                    const fName = link.get("friendPointer");
+                    
+                    // Populate Friends Grid Column Display Box
+                    const fRow = document.createElement('div');
+                    fRow.className = 'list-item';
+                    fRow.innerText = `@ ${fName.toUpperCase()}`;
+                    fRow.onclick = () => launchPrivateChat(fName);
+                    listContainer.appendChild(fRow);
+
+                    // Add dynamic quicklink inside communication array panels
+                    if (!document.getElementById(`dm-link-${fName}`)) {
+                        const dmRow = document.createElement('div');
+                        dmRow.className = 'list-item';
+                        dmRow.id = `dm-link-${fName}`;
+                        dmRow.innerHTML = `<span>⚡ [P2P] ${fName}</span>`;
+                        dmRow.onclick = () => launchPrivateChat(fName);
+                        dmContainer.appendChild(dmRow);
+                    }
+                });
+            } catch(e) { console.error("Friend sync tracking drop fault.", e); }
+        }
+
+        // ADMINISTRATIVE AND MODERATION EXECUTIVE PANEL OVERWATCH
+        function triggerModConsole(username, role) {
+            const activeUserRole = currentUserNode.get("roleType") || "user";
+            if (activeUserRole !== 'admin' && activeUserRole !== 'moderator') return; // block standard players safely
+            if (username === currentUserNode.get("username")) return; // prevent self intercept actions
+
+            selectedModTargetId = username;
+            document.getElementById('mod-target-username').innerText = username.toUpperCase();
+            
+            // Query dynamic baseline tracking info from database structures
+            const userQuery = new Parse.Query(Parse.User);
+            userQuery.equalTo("username", username);
+            userQuery.first().then(targetObj => {
+                if(targetObj) {
+                    document.getElementById('mod-target-status').innerText = `Role: [${targetObj.get("roleType")}] // Compliance Flag: [${targetObj.get("status")}]`;
+                }
+            });
+
+            document.getElementById('mod-control-modal').style.display = 'flex';
+        }
+
+        function closeModModal() {
+            document.getElementById('mod-control-modal').style.display = 'none';
+        }
+
+        async function executeModAction(actionType) {
+            if (!selectedModTargetId) return;
+            
+            const activeUserRole = currentUserNode.get("roleType") || "user";
+            
+            const userQuery = new Parse.Query(Parse.User);
+            userQuery.equalTo("username", selectedModTargetId);
+            
+            try {
+                const targetUserObj = await userQuery.first();
+                if (!targetUserObj) {
+                    alert("INTERCEPT FAULT: Target identity signature trace dropped from active server tables.");
+                    return;
+                }
+
+                // Verify authorization chain rules across network blocks
+                if (targetUserObj.get("roleType") === 'admin') {
+                    alert("OVERRIDE EXCEPTION: Administrative core structures are immune to peripheral console intercepts.");
+                    return;
+                }
+                if (activeUserRole === 'moderator' && targetUserObj.get("roleType") === 'moderator') {
+                    alert("PERMISSIONS CONFLICT: Moderator nodes lack clearing authorization parameters to modify equivalent level tiers.");
+                    return;
+                }
+
+                // Write state maps to target properties row fields
+                if (actionType === 'mute') {
+                    targetUserObj.set("status", "muted");
+                    alert(`MATRIX ENFORCEMENT: Signature node @${selectedModTargetId} set to MUTED.`);
+                } else if (actionType === 'unmute') {
+                    targetUserObj.set("status", "active");
+                    alert(`MATRIX ENFORCEMENT: Signature node @${selectedModTargetId} restored to ACTIVE communications access status.`);
+                } else if (actionType === 'ban') {
+                    targetUserObj.set("status", "banned");
+                    alert(`CRITICAL INTERCEPT: Signature node @${selectedModTargetId} PERMANENTLY DE-AUTHED AND BANNED FROM ENGINE MAIN CORE.`);
+                } else if (actionType === 'unban') {
+                    targetUserObj.set("status", "active");
+                    alert(`MATRIX ENFORCEMENT: Banishment payload revoked for node key @${selectedModTargetId}.`);
+                }
+
+                // Push modification updates back into active database arrays
+                await targetUserObj.save();
+                closeModModal();
+                executeSystemDataSync();
+            } catch(e) {
+                alert("Cloud system intercept submission encounter crash. Code exception error logs: " + e.message);
+            }
+        }
+    </script>
+</body>
+</html>
